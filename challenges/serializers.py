@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
-from .models import Category
+from .models import Category, Challenge
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -19,3 +19,70 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name"]
+
+
+class AuthorSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    username = serializers.CharField()
+
+
+class ChallengeSerializer(serializers.ModelSerializer):
+    category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all())
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    author = AuthorSerializer(read_only=True)
+    flag = serializers.CharField(write_only=True, max_length=255)
+
+    class Meta:
+        model = Challenge
+        fields = [
+            "id",
+            "title",
+            "description",
+            "category",
+            "category_name",
+            "difficulty",
+            "points",
+            "connection_info",
+            "status",
+            "is_private",
+            "author",
+            "created_at",
+            "flag",
+        ]
+        read_only_fields = ["status", "is_private", "created_at"]
+
+    def create(self, validated_data):
+        raw_flag = validated_data.pop("flag")
+        challenge = Challenge(**validated_data)
+        challenge.set_flag(raw_flag)
+        challenge.save()
+        return challenge
+
+    def update(self, instance, validated_data):
+        raw_flag = validated_data.pop("flag", None)
+        if raw_flag is not None:
+            instance.set_flag(raw_flag)
+        return super().update(instance, validated_data)
+
+
+ORDERING_FIELDS = ["created_at", "points", "title"]
+
+
+class ChallengeFilterSerializer(serializers.Serializer):
+    ALLOWED_PARAMS = {"search", "category", "difficulty", "author", "status", "ordering", "page", "page_size"}
+
+    search = serializers.CharField(required=False, max_length=100)
+    category = serializers.IntegerField(required=False, min_value=1)
+    author = serializers.IntegerField(required=False, min_value=1)
+    difficulty = serializers.ChoiceField(required=False, choices=Challenge.Difficulty.choices)
+    status = serializers.ChoiceField(required=False, choices=Challenge.Status.choices)
+    ordering = serializers.ChoiceField(
+        required=False,
+        choices=[prefix + field for field in ORDERING_FIELDS for prefix in ("", "-")],
+    )
+
+    def validate(self, attrs):
+        unknown = sorted(set(self.initial_data) - self.ALLOWED_PARAMS)
+        if unknown:
+            raise serializers.ValidationError({name: ["Невідомий параметр фільтра."] for name in unknown})
+        return attrs

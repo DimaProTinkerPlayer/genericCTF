@@ -3,13 +3,16 @@ import logging
 from django.db.models import ProtectedError
 from rest_framework import status
 from rest_framework.exceptions import NotFound
+from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminOrReadOnly
+from accounts.permissions import IsAdminOrReadOnly, IsAuthorOrAdmin
 
-from .models import Category
-from .serializers import CategorySerializer
+from .models import Category, Challenge
+from .pagination import ChallengePagination
+from .selectors import filter_challenges, visible_challenges
+from .serializers import CategorySerializer, ChallengeFilterSerializer, ChallengeSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -73,4 +76,53 @@ class CategoryDetail(APIView):
             return category_in_use_response(category.challenges.count())
 
         logger.info("Category %s deleted by user %s", pk, request.user.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ChallengeList(APIView):
+    permission_classes = [IsAuthenticatedOrReadOnly]
+
+    def get(self, request):
+        filters = ChallengeFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        challenges = filter_challenges(visible_challenges(request.user), filters.validated_data)
+
+        paginator = ChallengePagination()
+        page = paginator.paginate_queryset(challenges, request, view=self)
+        return paginator.get_paginated_response(ChallengeSerializer(page, many=True).data)
+
+    def post(self, request):
+        serializer = ChallengeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        challenge = serializer.save(author=request.user)
+        logger.info("Challenge %s created by user %s", challenge.id, request.user.id)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class ChallengeDetail(APIView):
+    permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrAdmin]
+
+    def get_challenge(self, pk):
+        try:
+            return visible_challenges(self.request.user).get(pk=pk)
+        except Challenge.DoesNotExist:
+            raise NotFound("Задачу не знайдено.") from None
+
+    def get(self, request, pk):
+        return Response(ChallengeSerializer(self.get_challenge(pk)).data)
+
+    def patch(self, request, pk):
+        challenge = self.get_challenge(pk)
+        self.check_object_permissions(request, challenge)
+        serializer = ChallengeSerializer(challenge, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        logger.info("Challenge %s updated by user %s", pk, request.user.id)
+        return Response(serializer.data)
+
+    def delete(self, request, pk):
+        challenge = self.get_challenge(pk)
+        self.check_object_permissions(request, challenge)
+        challenge.delete()
+        logger.info("Challenge %s deleted by user %s", pk, request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
