@@ -1,12 +1,14 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.validators import PasswordComplexityValidator
 
 User = get_user_model()
 
-URL = "/api/v1/auth/register/"
+URL = reverse("accounts:register")
 
 
 def valid_data():
@@ -164,6 +166,57 @@ def test_weak_password(password):
 
     assert response.status_code == 400
     assert "password" in response.data["fields"]
+
+
+@pytest.mark.django_db
+def test_password_similar_to_first_name():
+    data = valid_data()
+    data["first_name"] = "Volodymyr"
+    data["password"] = "Volodymyr2024"
+    data["password_confirm"] = "Volodymyr2024"
+
+    response = register(data)
+
+    assert response.status_code == 400
+    assert "password" in response.data["fields"]
+
+
+@pytest.mark.django_db
+def test_password_spaces_are_kept():
+    data = valid_data()
+    data["password"] = " StrongPass123 "
+    data["password_confirm"] = " StrongPass123 "
+
+    response = register(data)
+
+    user = User.objects.get(username="player1")
+    assert response.status_code == 201
+    assert user.check_password(" StrongPass123 ")
+    assert not user.check_password("StrongPass123")
+
+
+@pytest.mark.django_db
+def test_database_rejects_username_in_other_case():
+    User.objects.create_user(username="player1", email="a@example.com", password="StrongPass123")
+
+    with pytest.raises(IntegrityError):
+        User.objects.create_user(username="PLAYER1", email="b@example.com", password="StrongPass123")
+
+
+@pytest.mark.django_db
+def test_database_rejects_email_in_other_case():
+    User.objects.create_user(username="player1", email="a@example.com", password="StrongPass123")
+
+    with pytest.raises(IntegrityError):
+        User.objects.create_user(username="player2", email="A@Example.com", password="StrongPass123")
+
+
+@pytest.mark.django_db
+def test_database_allows_many_users_without_email():
+    User.objects.create_user(username="player1", password="StrongPass123")
+    User.objects.create_user(username="player2", password="StrongPass123")
+
+    assert User.objects.count() == 2
 
 
 @pytest.mark.django_db

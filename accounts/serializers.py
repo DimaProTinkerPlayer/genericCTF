@@ -12,8 +12,8 @@ class RegisterSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(max_length=254)
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
-    password = serializers.CharField(max_length=128, write_only=True)
-    password_confirm = serializers.CharField(max_length=128, write_only=True)
+    password = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
+    password_confirm = serializers.CharField(max_length=128, write_only=True, trim_whitespace=False)
 
     class Meta:
         model = User
@@ -33,7 +33,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         if attrs["password"] != attrs["password_confirm"]:
             raise serializers.ValidationError({"password_confirm": "Паролі не збігаються."})
 
-        user = User(username=attrs["username"], email=attrs["email"])
+        user = User(
+            username=attrs["username"],
+            email=attrs["email"],
+            first_name=attrs.get("first_name", ""),
+            last_name=attrs.get("last_name", ""),
+        )
         try:
             validate_password(attrs["password"], user)
         except DjangoValidationError as error:
