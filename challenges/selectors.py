@@ -1,10 +1,12 @@
 from django.db.models import Q
 
+from submissions.scoring import with_scoring
+
 from .models import Challenge
 
 
 def visible_challenges(user):
-    challenges = Challenge.objects.select_related("category", "author")
+    challenges = with_scoring(Challenge.objects.select_related("category", "author"))
     if user.is_staff:
         return challenges
     public = Q(status=Challenge.Status.ACTIVE, is_private=False)

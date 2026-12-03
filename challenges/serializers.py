@@ -2,6 +2,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from accounts.serializers import PublicUserSerializer
+from submissions.scoring import FIRST_BLOOD_BONUS
 
 from .models import Category, Challenge
 from .pagination import ChallengePagination
@@ -29,6 +30,8 @@ class ChallengeSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
     author = PublicUserSerializer(read_only=True)
     flag = serializers.CharField(write_only=True, max_length=255)
+    solves = serializers.SerializerMethodField()
+    first_blood = serializers.SerializerMethodField()
 
     class Meta:
         model = Challenge
@@ -40,6 +43,8 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "category_name",
             "difficulty",
             "points",
+            "solves",
+            "first_blood",
             "connection_info",
             "status",
             "is_private",
@@ -48,6 +53,18 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "flag",
         ]
         read_only_fields = ["status", "created_at"]
+
+    def get_solves(self, challenge):
+        return getattr(challenge, "solves", 0)
+
+    def get_first_blood(self, challenge):
+        if getattr(challenge, "first_blood_user_id", None) is None:
+            return None
+        return {
+            "user": {"id": challenge.first_blood_user_id, "username": challenge.first_blood_username},
+            "solved_at": serializers.DateTimeField().to_representation(challenge.first_blood_at),
+            "bonus": FIRST_BLOOD_BONUS,
+        }
 
     def create(self, validated_data):
         raw_flag = validated_data.pop("flag")
