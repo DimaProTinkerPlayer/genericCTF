@@ -54,7 +54,7 @@ class ChallengeSerializer(serializers.ModelSerializer):
             "created_at",
             "flag",
         ]
-        read_only_fields = ["status", "is_private", "created_at"]
+        read_only_fields = ["status", "created_at"]
 
     def get_solves(self, challenge):
         return getattr(challenge, "solves", 0)
@@ -99,6 +99,7 @@ class ChallengeFilterSerializer(serializers.Serializer):
         choices=[prefix + field for field in ORDERING_FIELDS for prefix in ("", "-")],
     )
     page = serializers.IntegerField(required=False, min_value=1)
+    format = serializers.CharField(required=False)
     page_size = serializers.IntegerField(required=False, min_value=1, max_value=ChallengePagination.max_page_size)
 
     def validate(self, attrs):
