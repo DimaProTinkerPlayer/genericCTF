@@ -10,6 +10,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from challenges.models import Challenge
 from challenges.selectors import visible_challenges
 from config.views import LoggedAPIView
+from integrations.announcements import announce_first_blood
 
 from .models import Submission
 from .serializers import FlagSerializer, SubmissionSerializer
@@ -57,6 +58,8 @@ class SubmissionList(LoggedAPIView):
         try:
             with transaction.atomic():
                 submission = Submission.objects.create(user=request.user, challenge=challenge, is_correct=is_correct)
+                if is_correct:
+                    transaction.on_commit(lambda: announce_first_blood(submission), robust=True)
         except IntegrityError:
             return already_solved_response()
 
