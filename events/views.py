@@ -61,8 +61,7 @@ class EventDetail(APIView):
         event = self.get_event(pk)
 
         if event.has_started():
-            logger.warning("User %s tried to delete started event %s", request.user.id,
-                           event.id)
+            logger.warning("User %s tried to delete started event %s", request.user.id, event.id)
             raise Conflict("Змагання вже почалося, видалити його неможливо")
 
         logger.info("Event %s deleted by user %s", pk, request.user.id)
