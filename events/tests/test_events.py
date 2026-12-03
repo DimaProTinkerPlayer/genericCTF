@@ -42,10 +42,10 @@ def test_detail_not_found(api_client):
 
 @pytest.mark.parametrize(
     "role, sees_webhook",
-    [("anon", False), ("other_user", False), ("admin", False), ("organizer", True)],
+    [("anon", False), ("other_user", False), ("admin", True), ("organizer", True)],
 )
 @pytest.mark.django_db
-def test_webhook_visible_only_to_organizer(role, sees_webhook, roles, future_event):
+def test_webhook_visible_only_to_organizer_and_admin(role, sees_webhook, roles, future_event):
     response = roles[role].get(detail_url(future_event.id))
 
     assert response.status_code == 200
@@ -102,6 +102,8 @@ def test_create_end_before_now(roles, now):
         "https://discord.com.evil.com/api/webhooks/1/somecesrte",
         "http://discord.com/api/webhooks/1/thanksforlight",
         "https://example.com/hook",
+        "https://discord.com/api/webhooks/",
+        "https://discord.com/api/webhooks/abc/token",
     ],
 )
 @pytest.mark.django_db
@@ -180,6 +182,18 @@ def test_update_end_after_event_started(roles, started_event, now):
 
 
 @pytest.mark.django_db
+def test_update_end_for_finished_event(roles, finished_event, now):
+    new_end = now + timedelta(days=1)
+    old_end = finished_event.end
+
+    response = roles["organizer"].patch(detail_url(finished_event.id), {"end": new_end.isoformat()}, format="json")
+
+    assert response.status_code == 409
+    finished_event.refresh_from_db()
+    assert finished_event.end == old_end
+
+
+@pytest.mark.django_db
 def test_update_not_found(roles):
     response = roles["admin"].patch(detail_url(6767), {"title": "HACKEDYOUSITEmuhahaha"}, format="json")
 
@@ -189,11 +203,13 @@ def test_update_not_found(roles):
 @pytest.mark.django_db
 def test_update_end_before_now(roles, started_event, now):
     new_end = now - timedelta(minutes=1)
+    old_end = started_event.end
     response = roles["organizer"].patch(detail_url(started_event.id), {"end": new_end.isoformat()}, format="json")
 
-    assert response.status_code == 200
+    assert response.status_code == 400
+    assert "end" in response.data["fields"]
     started_event.refresh_from_db()
-    assert started_event.end == new_end
+    assert started_event.end == old_end
 
 
 @pytest.mark.parametrize(

@@ -77,3 +77,10 @@ def started_event(organizer, now):
         end=now + timedelta(days=1),
         organizer=organizer,
     )
+
+
+@pytest.fixture
+def finished_event(organizer, now):
+    return Event.objects.create(
+        title="Old CTF", start=now - timedelta(days=2), end=now - timedelta(days=1), organizer=organizer
+    )
