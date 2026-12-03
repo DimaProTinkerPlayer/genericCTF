@@ -196,5 +196,4 @@ def test_places_with_page_size(api_client, make_user, make_challenge, solve, now
 
     response = api_client.get(URL, {"page_size": 2, "page": 2})
 
-    assert [(row["place"], row["user"]["username"]) for row in response.data[
-        "results"]] == [(3, "opsecdemon")]
+    assert [(row["place"], row["user"]["username"]) for row in response.data["results"]] == [(3, "opsecdemon")]
