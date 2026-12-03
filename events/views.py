@@ -60,6 +60,11 @@ class EventDetail(APIView):
     def delete(self, request, pk):
         event = self.get_event(pk)
 
+        if event.has_started():
+            logger.warning("User %s tried to delete started event %s", request.user.id,
+                           event.id)
+            raise Conflict("Змагання вже почалося, видалити його неможливо")
+
         logger.info("Event %s deleted by user %s", pk, request.user.id)
         event.delete()
         return Response(status=HTTP_204_NO_CONTENT)

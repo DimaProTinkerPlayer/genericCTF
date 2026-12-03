@@ -246,3 +246,15 @@ def test_update_start_into_past(roles, future_event, now):
     assert "start" in response.data["fields"]
     future_event.refresh_from_db()
     assert future_event.start == old_start
+
+
+@pytest.mark.parametrize("fixture", ["started_event", "finished_event"])
+@pytest.mark.parametrize("role", ["organizer", "admin"])
+@pytest.mark.django_db
+def test_delete_started_event(role, fixture, roles, request):
+    event = request.getfixturevalue(fixture)
+
+    response = roles[role].delete(detail_url(event.id))
+
+    assert response.status_code == 409
+    assert Event.objects.filter(id=event.id).exists()
