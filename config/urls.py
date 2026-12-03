@@ -24,4 +24,5 @@ urlpatterns = [
     path("api/v1/", include("challenges.urls")),
     path("api/v1/", include("submissions.urls")),
     path("api/v1/auth/", include("accounts.urls")),
+    path("api/v1/scoreboard/", include("scoreboard.urls")),
 ]
