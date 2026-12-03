@@ -72,6 +72,11 @@ class EventSerializer(serializers.ModelSerializer):
         if start >= end:
             raise serializers.ValidationError({"end": "Неможливі значення початку та закінчення змагання."})
 
+        starts_in_past = "start" in attrs and attrs["start"] < now
+        already_started = self.instance is not None and self.instance.start <= now
+        if starts_in_past and not already_started:
+            raise serializers.ValidationError({"start": "Початок змагання не може бути в минулому"})
+
         if self.instance is not None and ("start" in attrs or "end" in attrs):
             overlapping = Event.objects.filter(
                 challenges__in=self.instance.challenges.all(),
