@@ -1,5 +1,7 @@
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
 
+from events.models import Event
 from submissions.scoring import with_scoring
 
 from .models import Challenge
@@ -10,9 +12,13 @@ def visible_challenges(user):
     if user.is_staff:
         return challenges
     public = Q(status=Challenge.Status.ACTIVE, is_private=False)
-    if user.is_authenticated:
-        return challenges.filter(public | Q(author=user))
-    return challenges.filter(public)
+    if not user.is_authenticated:
+        return challenges.filter(public)
+
+    now = timezone.now()
+    in_running_event = Exists(Event.objects.filter(challenges=OuterRef("pk"), start__lte=now, end__gt=now))
+    running_private = Q(status=Challenge.Status.ACTIVE, is_private=True) & in_running_event
+    return challenges.filter(public | running_private | Q(author=user))
 
 
 def filter_challenges(challenges, params):

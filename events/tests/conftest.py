@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from challenges.models import Category, Challenge, hash_flag
 from events.models import Event
 
 PASSWORD = "omegagoodunhackablepassword"
@@ -84,3 +85,24 @@ def finished_event(organizer, now):
     return Event.objects.create(
         title="Old CTF", start=now - timedelta(days=2), end=now - timedelta(days=1), organizer=organizer
     )
+
+
+@pytest.fixture
+def category():
+    return Category.objects.create(name="help")
+
+
+@pytest.fixture
+def make_challenge(category, other_user):
+    def make(title="Defaultlol", author=None, is_private=False, status=Challenge.Status.ACTIVE):
+        return Challenge.objects.create(
+            title=title,
+            description="Задача для тесту змагань йоу",
+            category=category,
+            flag=hash_flag("CTF{testtesttest}"),
+            author=author or other_user,
+            is_private=is_private,
+            status=status,
+        )
+
+    return make

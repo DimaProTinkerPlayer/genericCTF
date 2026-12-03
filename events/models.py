@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Event(models.Model):
@@ -13,6 +14,7 @@ class Event(models.Model):
         related_name="organized_events",
     )
     discord_webhook = models.URLField(max_length=255, blank=True, default="")
+    challenges = models.ManyToManyField("challenges.Challenge", related_name="events", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -26,3 +28,9 @@ class Event(models.Model):
 
     def __str__(self):
         return self.title
+
+    def has_started(self):
+        return self.start <= timezone.now()
+
+    def is_running(self):
+        return self.start <= timezone.now() < self.end

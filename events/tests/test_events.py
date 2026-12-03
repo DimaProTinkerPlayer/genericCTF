@@ -222,3 +222,27 @@ def test_delete_permissions(role, expected, roles, future_event):
 
     assert response.status_code == expected
     assert Event.objects.filter(id=future_event.id).exists() == (expected != 204)
+
+
+@pytest.mark.django_db
+def test_create_start_in_past(roles, now):
+    body = event_body(now, start=(now - timedelta(hours=1)).isoformat())
+
+    response = roles["organizer"].post(LIST_URL, body, format="json")
+
+    assert response.status_code == 400
+    assert "start" in response.data["fields"]
+
+
+@pytest.mark.django_db
+def test_update_start_into_past(roles, future_event, now):
+    old_start = future_event.start
+
+    response = roles["organizer"].patch(
+        detail_url(future_event.id), {"start": (now - timedelta(days=30)).isoformat()}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert "start" in response.data["fields"]
+    future_event.refresh_from_db()
+    assert future_event.start == old_start
