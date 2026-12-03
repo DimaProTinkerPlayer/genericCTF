@@ -1,5 +1,6 @@
 from rest_framework.exceptions import ValidationError
 from rest_framework.views import exception_handler
+from rest_framework_simplejwt.exceptions import InvalidToken
 
 
 def get_first_message(value, default):
@@ -28,6 +29,8 @@ def custom_exception_handler(exc, context):
         error = get_first_message(non_field_errors, "Помилка валідації")
     elif isinstance(exc, ValidationError):
         error = get_first_message(response.data, "Помилка валідації")
+    elif isinstance(exc, InvalidToken):
+        error = "Токен недійсний або прострочений."
     else:
         error = get_first_message(response.data, "Помилка")
 
