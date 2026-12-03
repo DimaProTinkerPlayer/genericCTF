@@ -1,6 +1,7 @@
 import json
 import urllib.error
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
@@ -145,3 +146,24 @@ def test_discord_failure_does_not_break_submission(
 
     assert response.status_code == 201
     assert response.data["correct"] is True
+
+
+@pytest.mark.django_db
+def test_old_finished_event_not_announced(discord, make_event):
+    make_event(-timedelta(days=3), -timedelta(days=2))
+
+    call_command("announce_events")
+
+    assert discord.call_count == 0
+
+
+@pytest.mark.django_db
+def test_unexpected_announcement_error_does_not_break_submission(
+    running_event, challenge, make_user, client_for, django_capture_on_commit_callbacks, caplog
+):
+    with patch("submissions.views.announce_first_blood", side_effect=RuntimeError("boom")):
+        with django_capture_on_commit_callbacks(execute=True):
+            response = submit(client_for(make_user("neo")), challenge)
+
+    assert response.status_code == 201
+    assert "boom" in caplog.text

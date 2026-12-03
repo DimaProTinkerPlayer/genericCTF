@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -12,16 +13,17 @@ from .models import Announcement
 logger = logging.getLogger(__name__)
 
 TOP_SIZE = 10
+FINAL_WINDOW = timedelta(days=1)
 
 
-def deliver(event, key, content):
+def deliver(event, key, make_content):
     try:
         with transaction.atomic():
             announcement = Announcement.objects.create(event=event, key=key)
     except IntegrityError:
         return False
 
-    if send(event.discord_webhook, content):
+    if send(event.discord_webhook, make_content()):
         logger.info("Announcement %s sent for event %s", key, event.id)
         return True
 
@@ -47,11 +49,12 @@ def final_message(event):
 def announce_due_events():
     now = timezone.now()
     sent = 0
-    for event in Event.objects.exclude(discord_webhook="").filter(start__lte=now):
+    events = Event.objects.exclude(discord_webhook="").filter(start__lte=now, end__gt=now - FINAL_WINDOW)
+    for event in events:
         if event.end <= now:
-            sent += deliver(event, "final", final_message(event))
+            sent += deliver(event, "final", lambda event=event: final_message(event))
         else:
-            sent += deliver(event, "start", start_message(event))
+            sent += deliver(event, "start", lambda event=event: start_message(event))
     return sent
 
 
@@ -69,6 +72,8 @@ def announce_first_blood(submission):
         deliver(
             event,
             f"first_blood:{challenge.id}",
-            f"First Blood у **{escape(event.title)}**: **{escape(submission.user.username)}** "
-            f"першим розв'язав '{escape(challenge.title)}'!",
+            lambda event=event: (
+                f"First Blood у **{escape(event.title)}**: **{escape(submission.user.username)}** "
+                f"першим розв'язав '{escape(challenge.title)}'!"
+            ),
         )

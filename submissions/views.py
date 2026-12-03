@@ -59,7 +59,7 @@ class SubmissionList(LoggedAPIView):
             with transaction.atomic():
                 submission = Submission.objects.create(user=request.user, challenge=challenge, is_correct=is_correct)
                 if is_correct:
-                    transaction.on_commit(lambda: announce_first_blood(submission))
+                    transaction.on_commit(lambda: announce_first_blood(submission), robust=True)
         except IntegrityError:
             return already_solved_response()
 
