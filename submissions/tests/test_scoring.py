@@ -180,3 +180,52 @@ def test_list_query_count_with_solves(roles, make_challenge, django_assert_max_n
 
     assert response.data["count"] == 10
     assert all(item["solves"] == 5 for item in response.data["results"])
+
+
+@pytest.mark.django_db
+def test_author_solve_not_counted(roles, make_challenge):
+    author, solver = make_users(2)
+    challenge = make_challenge(author=author)
+    solve(author, challenge)
+    solve(solver, challenge)
+
+    data = roles["anon"].get(detail_url(challenge.id)).data
+
+    assert data["solves"] == 1
+    assert data["first_blood"]["user"]["id"] == solver.id
+
+
+@pytest.mark.django_db
+def test_admin_solve_not_counted(roles, admin_user, make_challenge):
+    author, solver = make_users(2)
+    challenge = make_challenge(author=author)
+    solve(admin_user, challenge)
+    solve(solver, challenge)
+
+    data = roles["anon"].get(detail_url(challenge.id)).data
+
+    assert data["solves"] == 1
+    assert data["first_blood"]["user"]["id"] == solver.id
+
+
+@pytest.mark.django_db
+def test_only_excluded_solves(roles, admin_user, make_challenge):
+    author = make_users(1)[0]
+    challenge = make_challenge(author=author)
+    solve(author, challenge)
+    solve(admin_user, challenge)
+
+    data = roles["anon"].get(detail_url(challenge.id)).data
+
+    assert data["solves"] == 0
+    assert data["first_blood"] is None
+    assert data["current_points"] == challenge.points
+
+
+@pytest.mark.django_db
+def test_excluded_solves_still_saved(roles, admin_user, challenge):
+    response = roles["admin"].post(f"/api/v1/challenges/{challenge.id}/submissions/", {"flag": FLAG}, format="json")
+
+    assert response.data == {"correct": True}
+    assert Submission.objects.filter(user=admin_user, is_correct=True).exists()
+    assert roles["anon"].get(detail_url(challenge.id)).data["solves"] == 0
