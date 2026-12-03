@@ -1,7 +1,10 @@
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
-from .models import Category
+from accounts.serializers import PublicUserSerializer
+
+from .models import Category, Challenge
+from .pagination import ChallengePagination
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -19,3 +22,66 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name"]
+
+
+class ChallengeSerializer(serializers.ModelSerializer):
+    category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all())
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    author = PublicUserSerializer(read_only=True)
+    flag = serializers.CharField(write_only=True, max_length=255)
+
+    class Meta:
+        model = Challenge
+        fields = [
+            "id",
+            "title",
+            "description",
+            "category",
+            "category_name",
+            "difficulty",
+            "points",
+            "connection_info",
+            "status",
+            "is_private",
+            "author",
+            "created_at",
+            "flag",
+        ]
+        read_only_fields = ["status", "created_at"]
+
+    def create(self, validated_data):
+        raw_flag = validated_data.pop("flag")
+        challenge = Challenge(**validated_data)
+        challenge.set_flag(raw_flag)
+        challenge.save()
+        return challenge
+
+    def update(self, instance, validated_data):
+        raw_flag = validated_data.pop("flag", None)
+        if raw_flag is not None:
+            instance.set_flag(raw_flag)
+        return super().update(instance, validated_data)
+
+
+ORDERING_FIELDS = ["created_at", "points", "title"]
+
+
+class ChallengeFilterSerializer(serializers.Serializer):
+    search = serializers.CharField(required=False, max_length=100)
+    category = serializers.IntegerField(required=False, min_value=1)
+    author = serializers.IntegerField(required=False, min_value=1)
+    difficulty = serializers.ChoiceField(required=False, choices=Challenge.Difficulty.choices)
+    status = serializers.ChoiceField(required=False, choices=Challenge.Status.choices)
+    ordering = serializers.ChoiceField(
+        required=False,
+        choices=[prefix + field for field in ORDERING_FIELDS for prefix in ("", "-")],
+    )
+    page = serializers.IntegerField(required=False, min_value=1)
+    format = serializers.CharField(required=False)
+    page_size = serializers.IntegerField(required=False, min_value=1, max_value=ChallengePagination.max_page_size)
+
+    def validate(self, attrs):
+        unknown = sorted(set(self.initial_data) - set(self.fields))
+        if unknown:
+            raise serializers.ValidationError({name: ["Невідомий параметр фільтра."] for name in unknown})
+        return attrs

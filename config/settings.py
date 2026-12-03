@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "accounts",
     "events",
     "challenges",
+    "submissions",
 ]
 
 MIDDLEWARE = [
@@ -147,6 +148,9 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "EXCEPTION_HANDLER": "config.exceptions.custom_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "submissions": config("SUBMISSIONS_RATE", default="10/min"),
+    },
 }
 
 SIMPLE_JWT = {
