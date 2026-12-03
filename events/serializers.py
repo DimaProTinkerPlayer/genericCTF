@@ -1,5 +1,5 @@
-import re
 import logging
+import re
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -61,8 +61,7 @@ class EventSerializer(serializers.ModelSerializer):
             and attrs["start"] != self.instance.start
             and self.instance.start <= now
         ):
-            logger.warning("User %s tried to change start of started event %s", user_id,
-                           self.instance.id)
+            logger.warning("User %s tried to change start of started event %s", user_id, self.instance.id)
             raise Conflict("Час початку неможливо змінити, тому що змагання вже розпочалося.")
 
         if self.instance is None and end <= now:
