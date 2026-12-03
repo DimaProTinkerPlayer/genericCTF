@@ -1,16 +1,12 @@
 from rest_framework.exceptions import NotFound
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 
 from config.views import LoggedAPIView
 from events.models import Event
 
+from .pagination import ScoreboardPagination
 from .selectors import scoreboard
 from .serializers import ScoreboardQuerySerializer, ScoreboardRowSerializer
-
-
-class ScoreboardPagination(PageNumberPagination):
-    page_size = 50
 
 
 class Scoreboard(LoggedAPIView):

@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 
-from scoreboard.views import ScoreboardPagination
+from scoreboard.pagination import ScoreboardPagination
 from submissions.scoring import FIRST_BLOOD_BONUS
 
 URL = reverse("scoreboard:scoreboard")
@@ -114,8 +114,7 @@ def test_event_first_blood_counts_inside_event(api_client, make_user, make_chall
     global_response = api_client.get(URL)
 
     assert ranking(event_response) == [("yura", 100 + FIRST_BLOOD_BONUS)]
-    assert ranking(global_response) == [("dima", 100 + FIRST_BLOOD_BONUS), ("yura",
-                                                                            100)]
+    assert ranking(global_response) == [("dima", 100 + FIRST_BLOOD_BONUS)]
 
 
 @pytest.mark.django_db
@@ -140,5 +139,50 @@ def test_event_not_found(api_client):
 @pytest.mark.django_db
 def test_invalid_params(api_client, params):
     response = api_client.get(URL, params)
+
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_global_ignores_solves_during_event(api_client, make_user, make_challenge, solve, running_event):
+    dima, yura = make_user("dima"), make_user("yura")
+    challenge = make_challenge()
+    running_event.challenges.add(challenge)
+    solve(yura, challenge, running_event.start + timedelta(minutes=5))
+    solve(dima, challenge, running_event.end + timedelta(minutes=5))
+
+    response = api_client.get(URL)
+
+    assert ranking(response) == [("dima", 100 + FIRST_BLOOD_BONUS)]
+
+
+@pytest.mark.django_db
+def test_global_keeps_challenge_solves_outside_event(api_client, make_user, make_challenge, solve, running_event):
+    dima = make_user("dima")
+    in_event, practice = make_challenge("In event"), make_challenge("Practice")
+    running_event.challenges.add(in_event)
+    solve(dima, practice, running_event.start + timedelta(minutes=5))
+
+    response = api_client.get(URL)
+
+    assert ranking(response) == [("dima", 100 + FIRST_BLOOD_BONUS)]
+
+
+@pytest.mark.django_db
+def test_page_size(api_client, make_user, make_challenge, solve, now):
+    challenge = make_challenge()
+    for name in ("dima", "yura", "jorjio"):
+        solve(make_user(name), challenge, now - timedelta(hours=1))
+
+    response = api_client.get(URL, {"page_size": 2})
+
+    assert response.data["count"] == 3
+    assert len(response.data["results"]) == 2
+
+
+@pytest.mark.parametrize("page_size", [0, 101, "abc"])
+@pytest.mark.django_db
+def test_invalid_page_size(api_client, page_size):
+    response = api_client.get(URL, {"page_size": page_size})
 
     assert response.status_code == 400

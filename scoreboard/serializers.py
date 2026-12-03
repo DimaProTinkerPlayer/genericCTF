@@ -1,9 +1,12 @@
 from rest_framework import serializers
 
+from .pagination import ScoreboardPagination
+
 
 class ScoreboardQuerySerializer(serializers.Serializer):
     event = serializers.IntegerField(required=False, min_value=1)
     page = serializers.IntegerField(required=False, min_value=1)
+    page_size = serializers.IntegerField(required=False, min_value=1, max_value=ScoreboardPagination.max_page_size)
     format = serializers.CharField(required=False)
 
     def validate(self, attrs):
