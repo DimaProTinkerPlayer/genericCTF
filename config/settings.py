@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "challenges",
     "submissions",
     "scoreboard",
+    "integrations",
 ]
 
 MIDDLEWARE = [
