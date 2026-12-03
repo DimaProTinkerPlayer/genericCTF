@@ -136,6 +136,8 @@ class ChallengeDetail(LoggedAPIView):
     def delete(self, request, pk):
         challenge = self.get_challenge(pk)
         self.check_object_permissions(request, challenge)
+        if not request.user.is_staff and challenge.status not in EDITABLE_STATUSES:
+            raise PermissionDenied("Видалити задачу на модерації або опубліковану може лише адміністратор.")
         challenge.delete()
         logger.info("Challenge %s deleted by user %s", pk, request.user.id)
         return Response(status=status.HTTP_204_NO_CONTENT)

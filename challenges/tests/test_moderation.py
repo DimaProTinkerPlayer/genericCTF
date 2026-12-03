@@ -212,3 +212,34 @@ def test_edit_cannot_change_status(roles, make_challenge):
 
     challenge.refresh_from_db()
     assert challenge.status == Status.DRAFT
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("old", [Status.DRAFT, Status.REJECTED])
+def test_author_deletes_draft_and_rejected(roles, make_challenge, old):
+    challenge = make_challenge(old)
+
+    response = roles["user"].delete(detail_url(challenge.id))
+
+    assert response.status_code == 204
+    assert not Challenge.objects.filter(id=challenge.id).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("old", [Status.REVIEW, Status.ACTIVE])
+def test_author_cannot_delete_review_or_active(roles, make_challenge, old):
+    challenge = make_challenge(old)
+
+    response = roles["user"].delete(detail_url(challenge.id))
+
+    assert response.status_code == 403
+    assert response.data["error"] == "Видалити задачу на модерації або опубліковану може лише адміністратор."
+    assert Challenge.objects.filter(id=challenge.id).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("old", [Status.REVIEW, Status.ACTIVE])
+def test_admin_deletes_any_status(roles, make_challenge, old):
+    challenge = make_challenge(old)
+
+    assert roles["admin"].delete(detail_url(challenge.id)).status_code == 204
