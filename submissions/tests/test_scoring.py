@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 
 from submissions.models import Submission
-from submissions.scoring import DECAY_SOLVES, challenge_points, first_blood_bonus
+from submissions.scoring import FIRST_BLOOD_BONUS, solve_points
 
 from .conftest import FLAG
 
@@ -21,40 +21,16 @@ def solve(user, challenge, is_correct=True):
     return Submission.objects.create(user=user, challenge=challenge, is_correct=is_correct)
 
 
-@pytest.mark.parametrize("solves", [0, 1])
-def test_points_start_at_initial(solves):
-    assert challenge_points(500, solves) == 500
+def test_solve_points_without_first_blood():
+    assert solve_points(300, is_first_blood=False) == 300
 
 
-def test_points_decrease_with_solves():
-    values = [challenge_points(500, solves) for solves in range(1, DECAY_SOLVES + 2)]
-
-    assert values == sorted(values, reverse=True)
-    assert len(set(values)) == len(values)
+def test_solve_points_with_first_blood():
+    assert solve_points(300, is_first_blood=True) == 300 + FIRST_BLOOD_BONUS
 
 
-@pytest.mark.parametrize("solves", [DECAY_SOLVES + 1, DECAY_SOLVES + 2, 1000])
-def test_points_stop_at_minimum(solves):
-    assert challenge_points(500, solves) == 100
-
-
-@pytest.mark.parametrize("initial", [1, 2, 3])
-def test_minimum_never_below_one(initial):
-    assert challenge_points(initial, 1000) >= 1
-
-
-def test_points_are_integers():
-    assert all(isinstance(challenge_points(333, solves), int) for solves in range(30))
-
-
-def test_known_values():
-    assert challenge_points(500, 11) == 400
-    assert challenge_points(100, 21) == 20
-
-
-def test_first_blood_bonus():
-    assert first_blood_bonus(500) == 50
-    assert first_blood_bonus(1) == 1
+def test_first_blood_bonus_is_fixed():
+    assert solve_points(1, True) - solve_points(1, False) == solve_points(1000, True) - solve_points(1000, False)
 
 
 @pytest.mark.django_db
@@ -62,7 +38,7 @@ def test_no_solves(roles, challenge):
     data = roles["anon"].get(detail_url(challenge.id)).data
 
     assert data["solves"] == 0
-    assert data["current_points"] == challenge.points
+    assert data["points"] == challenge.points
     assert data["first_blood"] is None
 
 
@@ -77,7 +53,6 @@ def test_solves_count_only_correct(roles, challenge):
     data = roles["anon"].get(detail_url(challenge.id)).data
 
     assert data["solves"] == 2
-    assert data["current_points"] == challenge_points(challenge.points, 2)
 
 
 @pytest.mark.django_db
@@ -92,7 +67,7 @@ def test_first_blood_is_earliest_correct(roles, challenge):
 
     assert data["user"] == {"id": winner.id, "username": "solver1"}
     assert datetime.fromisoformat(data["solved_at"]) == first.created_at
-    assert data["bonus"] == first_blood_bonus(challenge.points)
+    assert data["bonus"] == FIRST_BLOOD_BONUS
 
 
 @pytest.mark.django_db
@@ -120,7 +95,7 @@ def test_first_blood_tie_broken_by_id(roles, challenge):
 
 
 @pytest.mark.django_db
-def test_points_not_stored(roles, challenge):
+def test_points_do_not_change_with_solves(roles, challenge):
     for user in make_users(5):
         solve(user, challenge)
 
@@ -129,7 +104,8 @@ def test_points_not_stored(roles, challenge):
 
     assert challenge.points == 500
     assert data["points"] == 500
-    assert data["current_points"] == challenge_points(500, 5) < 500
+    assert data["solves"] == 5
+    assert "current_points" not in data
 
 
 @pytest.mark.django_db
@@ -143,7 +119,7 @@ def test_list_has_scoring_fields(roles, make_challenge):
     by_id = {item["id"]: item for item in results}
     assert by_id[solved.id]["solves"] == 1
     assert by_id[solved.id]["first_blood"]["user"]["username"] == "solver0"
-    assert all({"solves", "current_points", "first_blood"} <= set(item) for item in results)
+    assert all({"solves", "first_blood"} <= set(item) for item in results)
 
 
 @pytest.mark.django_db
@@ -164,7 +140,6 @@ def test_created_challenge_has_empty_scoring(roles, challenge):
 
     assert data["solves"] == 0
     assert data["first_blood"] is None
-    assert data["current_points"] == data["points"]
 
 
 @pytest.mark.django_db
@@ -219,7 +194,6 @@ def test_only_excluded_solves(roles, admin_user, make_challenge):
 
     assert data["solves"] == 0
     assert data["first_blood"] is None
-    assert data["current_points"] == challenge.points
 
 
 @pytest.mark.django_db
