@@ -268,7 +268,7 @@ def test_create_sets_author_and_draft(roles, user, stranger, web):
     challenge = Challenge.objects.get(id=response.data["id"])
     assert challenge.author == user
     assert challenge.status == Challenge.Status.DRAFT
-    assert challenge.is_private is False
+    assert challenge.is_private is True
     assert challenge.check_flag("CTF{xss}")
     assert response.data["author"] == {"id": user.id, "username": user.username}
     assert response.data["category_name"] == "Web"
@@ -440,3 +440,40 @@ def test_successful_requests_not_logged_as_warning(roles, catalog, caplog):
         roles["anon"].get(LIST_URL)
 
     assert not [item for item in caplog.records if item.name == "api"]
+
+
+@pytest.mark.django_db
+def test_create_public_by_default(roles, web):
+    response = roles["user"].post(LIST_URL, payload(web), format="json")
+
+    assert response.data["is_private"] is False
+
+
+@pytest.mark.django_db
+def test_own_private_visible_only_to_author_and_admin(roles, user, web):
+    response = roles["user"].post(LIST_URL, payload(web, is_private=True), format="json")
+    challenge_id = response.data["id"]
+    Challenge.objects.filter(id=challenge_id).update(status=Challenge.Status.ACTIVE)
+
+    assert roles["user"].get(detail_url(challenge_id)).status_code == 200
+    assert roles["admin"].get(detail_url(challenge_id)).status_code == 200
+    assert roles["anon"].get(detail_url(challenge_id)).status_code == 404
+
+
+@pytest.mark.django_db
+def test_update_is_private(roles, catalog):
+    challenge = catalog["own_draft"]
+
+    response = roles["user"].patch(detail_url(challenge.id), {"is_private": True}, format="json")
+
+    assert response.status_code == 200
+    challenge.refresh_from_db()
+    assert challenge.is_private is True
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("fmt", ["json", "api"])
+def test_format_param_allowed(roles, catalog, fmt):
+    response = roles["anon"].get(LIST_URL, {"format": fmt})
+
+    assert response.status_code == 200

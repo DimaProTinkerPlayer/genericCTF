@@ -161,8 +161,7 @@ def test_delete_with_challenges_conflict(roles, web, user):
     response = roles["admin"].delete(detail_url(web.id))
 
     assert response.status_code == 409
-    assert response.data["challenges_count"] == 3
-    assert "3" in response.data["error"]
+    assert response.data == {"error": "Неможливо видалити категорію, у ній є задачі: 3.", "fields": {}}
     assert Category.objects.filter(id=web.id).exists()
 
 
@@ -175,4 +174,4 @@ def test_delete_race_with_new_challenge(roles, web, user):
             response = roles["admin"].delete(detail_url(web.id))
 
     assert response.status_code == 409
-    assert response.data["challenges_count"] == 1
+    assert response.data["error"] == "Неможливо видалити категорію, у ній є задачі: 1."

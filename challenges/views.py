@@ -19,11 +19,7 @@ logger = logging.getLogger(__name__)
 
 def category_in_use_response(challenges_count):
     return Response(
-        {
-            "error": f"Неможливо видалити категорію, у ній є задачі: {challenges_count}.",
-            "fields": {},
-            "challenges_count": challenges_count,
-        },
+        {"error": f"Неможливо видалити категорію, у ній є задачі: {challenges_count}.", "fields": {}},
         status=status.HTTP_409_CONFLICT,
     )
 
