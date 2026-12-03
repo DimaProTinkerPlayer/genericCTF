@@ -1,7 +1,10 @@
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from accounts.serializers import PublicUserSerializer
+
 from .models import Category, Challenge
+from .pagination import ChallengePagination
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -21,15 +24,10 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ["id", "name"]
 
 
-class AuthorSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
-    username = serializers.CharField()
-
-
 class ChallengeSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all())
     category_name = serializers.CharField(source="category.name", read_only=True)
-    author = AuthorSerializer(read_only=True)
+    author = PublicUserSerializer(read_only=True)
     flag = serializers.CharField(write_only=True, max_length=255)
 
     class Meta:
@@ -69,8 +67,6 @@ ORDERING_FIELDS = ["created_at", "points", "title"]
 
 
 class ChallengeFilterSerializer(serializers.Serializer):
-    ALLOWED_PARAMS = {"search", "category", "difficulty", "author", "status", "ordering", "page", "page_size"}
-
     search = serializers.CharField(required=False, max_length=100)
     category = serializers.IntegerField(required=False, min_value=1)
     author = serializers.IntegerField(required=False, min_value=1)
@@ -80,9 +76,11 @@ class ChallengeFilterSerializer(serializers.Serializer):
         required=False,
         choices=[prefix + field for field in ORDERING_FIELDS for prefix in ("", "-")],
     )
+    page = serializers.IntegerField(required=False, min_value=1)
+    page_size = serializers.IntegerField(required=False, min_value=1, max_value=ChallengePagination.max_page_size)
 
     def validate(self, attrs):
-        unknown = sorted(set(self.initial_data) - self.ALLOWED_PARAMS)
+        unknown = sorted(set(self.initial_data) - set(self.fields))
         if unknown:
             raise serializers.ValidationError({name: ["Невідомий параметр фільтра."] for name in unknown})
         return attrs

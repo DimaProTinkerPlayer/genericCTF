@@ -5,9 +5,9 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminOrReadOnly, IsAuthorOrAdmin
+from config.views import LoggedAPIView
 
 from .models import Category, Challenge
 from .pagination import ChallengePagination
@@ -28,7 +28,7 @@ def category_in_use_response(challenges_count):
     )
 
 
-class CategoryList(APIView):
+class CategoryList(LoggedAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
     def get(self, request):
@@ -43,7 +43,7 @@ class CategoryList(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class CategoryDetail(APIView):
+class CategoryDetail(LoggedAPIView):
     permission_classes = [IsAdminOrReadOnly]
 
     def get_category(self, pk):
@@ -79,7 +79,7 @@ class CategoryDetail(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ChallengeList(APIView):
+class ChallengeList(LoggedAPIView):
     permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get(self, request):
@@ -99,7 +99,7 @@ class ChallengeList(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class ChallengeDetail(APIView):
+class ChallengeDetail(LoggedAPIView):
     permission_classes = [IsAuthenticatedOrReadOnly, IsAuthorOrAdmin]
 
     def get_challenge(self, pk):

@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 from django.contrib.auth import get_user_model
 
@@ -394,3 +396,47 @@ def test_list_query_count_does_not_grow(roles, make_challenge, stranger, django_
         response = roles["anon"].get(LIST_URL)
 
     assert response.data["count"] == 15
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "params, field",
+    [
+        ({"page": "abc"}, "page"),
+        ({"page": "0"}, "page"),
+        ({"page_size": "0"}, "page_size"),
+        ({"page_size": "101"}, "page_size"),
+    ],
+)
+def test_invalid_pagination_params(roles, params, field):
+    response = roles["anon"].get(LIST_URL, params)
+
+    assert response.status_code == 400
+    assert field in response.data["fields"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "role, name, method, expected",
+    [
+        ("user", "active", "patch", 403),
+        ("user", "stranger_draft", "get", 404),
+        ("anon", "active", "delete", 401),
+    ],
+)
+def test_rejected_requests_logged_as_warning(roles, catalog, caplog, role, name, method, expected):
+    with caplog.at_level(logging.WARNING, logger="api"):
+        response = getattr(roles[role], method)(detail_url(catalog[name].id), {}, format="json")
+
+    assert response.status_code == expected
+    [record] = [item for item in caplog.records if item.name == "api"]
+    assert record.levelno == logging.WARNING
+    assert f"rejected with {expected}" in record.getMessage()
+
+
+@pytest.mark.django_db
+def test_successful_requests_not_logged_as_warning(roles, catalog, caplog):
+    with caplog.at_level(logging.WARNING, logger="api"):
+        roles["anon"].get(LIST_URL)
+
+    assert not [item for item in caplog.records if item.name == "api"]

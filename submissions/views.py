@@ -6,10 +6,10 @@ from rest_framework.exceptions import NotFound, Throttled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
-from rest_framework.views import APIView
 
 from challenges.models import Challenge
 from challenges.selectors import visible_challenges
+from config.views import LoggedAPIView
 
 from .models import Submission
 from .serializers import FlagSerializer, SubmissionSerializer
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 ALREADY_SOLVED = "Задачу вже розв'язано."
 
 
-class SubmissionList(APIView):
+class SubmissionList(LoggedAPIView):
     permission_classes = [IsAuthenticated]
     throttle_scope = "submissions"
 
