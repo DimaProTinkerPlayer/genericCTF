@@ -80,6 +80,10 @@ class ChallengeSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+class ChallengeStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Challenge.Status.choices)
+
+
 ORDERING_FIELDS = ["created_at", "points", "title"]
 
 
