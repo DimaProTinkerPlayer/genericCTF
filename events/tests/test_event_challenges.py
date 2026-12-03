@@ -181,3 +181,37 @@ def test_remove_from_started_event(roles, started_event, make_challenge):
 
     assert response.status_code == 409
     assert started_event.challenges.filter(pk=challenge.pk).exists()
+
+
+@pytest.mark.django_db
+def test_move_event_onto_overlap(roles, organizer, future_event, make_challenge):
+    challenge = make_challenge()
+    future_event.challenges.add(challenge)
+    later = Event.objects.create(
+        title="Later CTF",
+        start=future_event.end + timedelta(days=1),
+        end=future_event.end + timedelta(days=2),
+        organizer=organizer,
+    )
+    later.challenges.add(challenge)
+    old_start = later.start
+
+    body = {"start": future_event.start.isoformat(), "end": future_event.end.isoformat()}
+    response = roles["organizer"].patch(
+        reverse("events:individual_event", kwargs={"pk": later.id}), body, format="json"
+    )
+
+    assert response.status_code == 409
+    later.refresh_from_db()
+    assert later.start == old_start
+
+
+@pytest.mark.django_db
+def test_move_event_without_overlap(roles, future_event, make_challenge):
+    future_event.challenges.add(make_challenge())
+    new_end = future_event.end + timedelta(days=1)
+
+    url = reverse("events:individual_event", kwargs={"pk": future_event.id})
+    response = roles["organizer"].patch(url, {"end": new_end.isoformat()}, format="json")
+
+    assert response.status_code == 200
