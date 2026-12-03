@@ -186,3 +186,15 @@ def test_invalid_page_size(api_client, page_size):
     response = api_client.get(URL, {"page_size": page_size})
 
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_places_with_page_size(api_client, make_user, make_challenge, solve, now):
+    challenge = make_challenge()
+    for hours, name in enumerate(("dima", "yura", "opsecdemon")):
+        solve(make_user(name), challenge, now - timedelta(hours=3 - hours))
+
+    response = api_client.get(URL, {"page_size": 2, "page": 2})
+
+    assert [(row["place"], row["user"]["username"]) for row in response.data[
+        "results"]] == [(3, "opsecdemon")]

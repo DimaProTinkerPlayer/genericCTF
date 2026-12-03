@@ -25,7 +25,7 @@ class Scoreboard(LoggedAPIView):
 
         paginator = ScoreboardPagination()
         rows = paginator.paginate_queryset(scoreboard(event), request, view=self)
-        first_place = (paginator.page.number - 1) * paginator.page_size + 1
+        first_place = paginator.page.start_index()
         for place, row in enumerate(rows, start=first_place):
             row["place"] = place
         return paginator.get_paginated_response(ScoreboardRowSerializer(rows, many=True).data)
