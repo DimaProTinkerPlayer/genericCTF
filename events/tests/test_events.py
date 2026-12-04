@@ -258,3 +258,12 @@ def test_delete_started_event(role, fixture, roles, request):
 
     assert response.status_code == 409
     assert Event.objects.filter(id=event.id).exists()
+
+
+@pytest.mark.parametrize("role, expected", [("anon", 401), ("other_user", 403), ("organizer", 201), ("admin", 201)])
+@pytest.mark.django_db
+def test_create_permissions(role, expected, roles, now):
+    response = roles[role].post(LIST_URL, event_body(now), format="json")
+
+    assert response.status_code == expected
+    assert Event.objects.exists() == (expected == 201)
