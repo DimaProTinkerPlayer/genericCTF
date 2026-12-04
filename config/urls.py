@@ -18,8 +18,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from accounts.views import UserRoleView
+
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/v1/users/<int:pk>/role/", UserRoleView.as_view(), name="user_role"),
     path("api/v1/events/", include("events.urls")),
     path("api/v1/", include("challenges.urls")),
     path("api/v1/", include("submissions.urls")),

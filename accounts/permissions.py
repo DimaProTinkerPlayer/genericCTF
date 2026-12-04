@@ -15,3 +15,13 @@ class IsAuthorOrAdmin(BasePermission):
 
     def has_object_permission(self, request, view, obj):
         return obj.author_id == request.user.id or request.user.is_staff
+
+
+class IsOrganizer(BasePermission):
+    message = "Цю дію може виконати лише організатор."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        return user.role == user.Role.ORGANIZER or user.is_staff
