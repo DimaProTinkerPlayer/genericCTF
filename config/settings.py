@@ -115,6 +115,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "accounts.validators.PasswordComplexityValidator",
     },
+    {
+        "NAME": "accounts.validators.PwnedPasswordValidator",
+    },
 ]
 
 
