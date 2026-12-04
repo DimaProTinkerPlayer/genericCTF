@@ -60,20 +60,17 @@ def announce_due_events():
 
 def announce_first_blood(submission):
     challenge = submission.challenge
-    events = Event.objects.exclude(discord_webhook="").filter(
-        challenges=challenge,
-        start__lte=submission.created_at,
-        end__gt=submission.created_at,
+    event = submission.event
+    if event is None or not event.discord_webhook:
+        return
+    first = counted_solves(event).filter(challenge=challenge).order_by("created_at", "id").first()
+    if first is None or first.id != submission.id:
+        return
+    deliver(
+        event,
+        f"first_blood:{challenge.id}",
+        lambda: (
+            f"First Blood у **{escape(event.title)}**: **{escape(submission.user.username)}** "
+            f"першим розв'язав '{escape(challenge.title)}'!"
+        ),
     )
-    for event in events:
-        first = counted_solves(event).filter(challenge=challenge).order_by("created_at", "id").first()
-        if first is None or first.id != submission.id:
-            continue
-        deliver(
-            event,
-            f"first_blood:{challenge.id}",
-            lambda event=event: (
-                f"First Blood у **{escape(event.title)}**: **{escape(submission.user.username)}** "
-                f"першим розв'язав '{escape(challenge.title)}'!"
-            ),
-        )

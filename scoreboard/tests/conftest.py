@@ -58,8 +58,8 @@ def make_challenge(category, author):
 
 @pytest.fixture
 def solve():
-    def make(user, challenge, at, is_correct=True):
-        submission = Submission.objects.create(user=user, challenge=challenge, is_correct=is_correct)
+    def make(user, challenge, at, is_correct=True, event=None):
+        submission = Submission.objects.create(user=user, challenge=challenge, event=event, is_correct=is_correct)
         Submission.objects.filter(pk=submission.pk).update(created_at=at)
         return submission
 

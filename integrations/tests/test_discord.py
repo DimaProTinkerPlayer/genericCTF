@@ -59,7 +59,7 @@ def test_start_announced_once(discord, running_event):
 def test_final_with_scoreboard(discord, make_event, make_user, challenge, organizer):
     event = make_event(-timedelta(hours=3), -timedelta(hours=1))
     event.challenges.add(challenge)
-    solve = Submission.objects.create(user=make_user("neo"), challenge=challenge, is_correct=True)
+    solve = Submission.objects.create(user=make_user("neo"), challenge=challenge, event=event, is_correct=True)
     Submission.objects.filter(pk=solve.pk).update(created_at=event.start + timedelta(minutes=5))
 
     call_command("announce_events")
