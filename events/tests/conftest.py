@@ -25,7 +25,8 @@ def api_client():
 
 @pytest.fixture
 def organizer():
-    return get_user_model().objects.create_user(username="organizer", password=PASSWORD)
+    User = get_user_model()
+    return User.objects.create_user(username="organizer", password=PASSWORD, role=User.Role.ORGANIZER)
 
 
 @pytest.fixture

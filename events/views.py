@@ -1,11 +1,12 @@
 import logging
 
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.status import HTTP_201_CREATED, HTTP_204_NO_CONTENT
 from rest_framework.views import APIView
 
+from accounts.permissions import IsOrganizer
 from challenges.models import Challenge
 
 from .exceptions import Conflict
@@ -17,7 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 class EventList(APIView):
-    permission_classes = [IsAuthenticatedOrReadOnly]  # temporary
+    def get_permissions(self):
+        if self.request.method in SAFE_METHODS:
+            return [AllowAny()]
+        return [IsOrganizer()]
 
     def get(self, request):
         events = Event.objects.select_related("organizer")
