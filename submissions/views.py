@@ -1,6 +1,7 @@
 import logging
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import NotFound, Throttled
 from rest_framework.permissions import IsAuthenticated
@@ -51,23 +52,29 @@ class SubmissionList(LoggedAPIView):
         serializer = FlagSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        if challenge.submissions.filter(user=request.user, is_correct=True).exists():
+        now = timezone.now()
+        event = challenge.events.filter(start__lte=now, end__gt=now).first()
+
+        if challenge.submissions.filter(user=request.user, is_correct=True, event=event).exists():
             return already_solved_response()
 
         is_correct = challenge.check_flag(serializer.validated_data["flag"])
         try:
             with transaction.atomic():
-                submission = Submission.objects.create(user=request.user, challenge=challenge, is_correct=is_correct)
+                submission = Submission.objects.create(
+                    user=request.user, challenge=challenge, event=event, is_correct=is_correct
+                )
                 if is_correct:
                     transaction.on_commit(lambda: announce_first_blood(submission), robust=True)
         except IntegrityError:
             return already_solved_response()
 
         logger.info(
-            "Submission %s: user %s, challenge %s, correct=%s",
+            "Submission %s: user %s, challenge %s, event %s, correct=%s",
             submission.id,
             request.user.id,
             challenge.id,
+            event.id if event else None,
             is_correct,
         )
         return Response({"correct": is_correct}, status=status.HTTP_201_CREATED)

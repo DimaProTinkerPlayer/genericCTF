@@ -92,7 +92,7 @@ def test_event_counts_only_event_challenges_in_time(api_client, make_user, make_
     dima, yura, vova, vanya = (make_user(name) for name in ("dima", "yura", "vova", "vanya"))
     in_event, practice = make_challenge("In event"), make_challenge("Practice only")
     running_event.challenges.add(in_event)
-    solve(dima, in_event, running_event.start + timedelta(minutes=10))
+    solve(dima, in_event, running_event.start + timedelta(minutes=10), event=running_event)
     solve(yura, in_event, running_event.start - timedelta(minutes=10))
     solve(vova, in_event, running_event.end + timedelta(minutes=10))
     solve(vanya, practice, running_event.start + timedelta(minutes=10))
@@ -108,7 +108,7 @@ def test_event_first_blood_counts_inside_event(api_client, make_user, make_chall
     challenge = make_challenge()
     running_event.challenges.add(challenge)
     solve(dima, challenge, running_event.start - timedelta(days=1))
-    solve(yura, challenge, running_event.start + timedelta(minutes=5))
+    solve(yura, challenge, running_event.start + timedelta(minutes=5), event=running_event)
 
     event_response = api_client.get(URL, {"event": running_event.id})
     global_response = api_client.get(URL)
@@ -121,7 +121,7 @@ def test_event_first_blood_counts_inside_event(api_client, make_user, make_chall
 def test_event_organizer_excluded(api_client, make_user, make_challenge, solve, running_event):
     challenge = make_challenge()
     running_event.challenges.add(challenge)
-    solve(running_event.organizer, challenge, running_event.start + timedelta(minutes=5))
+    solve(running_event.organizer, challenge, running_event.start + timedelta(minutes=5), event=running_event)
 
     response = api_client.get(URL, {"event": running_event.id})
 
@@ -148,7 +148,7 @@ def test_global_ignores_solves_during_event(api_client, make_user, make_challeng
     dima, yura = make_user("dima"), make_user("yura")
     challenge = make_challenge()
     running_event.challenges.add(challenge)
-    solve(yura, challenge, running_event.start + timedelta(minutes=5))
+    solve(yura, challenge, running_event.start + timedelta(minutes=5), event=running_event)
     solve(dima, challenge, running_event.end + timedelta(minutes=5))
 
     response = api_client.get(URL)

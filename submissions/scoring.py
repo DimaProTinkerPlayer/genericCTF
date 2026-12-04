@@ -17,7 +17,7 @@ def with_scoring(challenges):
     )
     counted = Q(submissions__is_correct=True, submissions__user__is_staff=False) & ~Q(submissions__user=F("author"))
     return challenges.annotate(
-        solves=Count("submissions", filter=counted),
+        solves=Count("submissions__user", filter=counted, distinct=True),
         first_blood_user_id=Subquery(first_solve.values("user_id")[:1]),
         first_blood_username=Subquery(first_solve.values("user__username")[:1]),
         first_blood_at=Subquery(first_solve.values("created_at")[:1]),
