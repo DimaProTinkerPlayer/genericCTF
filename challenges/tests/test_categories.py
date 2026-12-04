@@ -2,6 +2,7 @@ from unittest import mock
 
 import pytest
 from django.db.models import ProtectedError
+from rest_framework.validators import UniqueValidator
 
 from challenges.models import Category, Challenge
 
@@ -175,3 +176,25 @@ def test_delete_race_with_new_challenge(roles, web, user):
 
     assert response.status_code == 409
     assert response.data["error"] == "Неможливо видалити категорію, у ній є задачі: 1."
+
+
+@pytest.mark.django_db
+def test_create_race_with_same_name(roles, web):
+    with mock.patch.object(UniqueValidator, "__call__"):
+        response = roles["admin"].post(LIST_URL, {"name": "web"}, format="json")
+
+    assert response.status_code == 400
+    assert response.data["fields"]["name"] == ["Категорія з такою назвою вже існує."]
+    assert Category.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_update_race_with_same_name(roles, web):
+    crypto = Category.objects.create(name="Crypto")
+
+    with mock.patch.object(UniqueValidator, "__call__"):
+        response = roles["admin"].patch(detail_url(crypto.id), {"name": "WEB"}, format="json")
+
+    assert response.status_code == 400
+    crypto.refresh_from_db()
+    assert crypto.name == "Crypto"

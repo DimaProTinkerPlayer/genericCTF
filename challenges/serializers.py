@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
@@ -7,6 +8,8 @@ from submissions.scoring import FIRST_BLOOD_BONUS
 from .models import Category, Challenge
 from .pagination import ChallengePagination
 
+DUPLICATE_CATEGORY = "Категорія з такою назвою вже існує."
+
 
 class CategorySerializer(serializers.ModelSerializer):
     name = serializers.CharField(
@@ -15,7 +18,7 @@ class CategorySerializer(serializers.ModelSerializer):
             UniqueValidator(
                 queryset=Category.objects.all(),
                 lookup="iexact",
-                message="Категорія з такою назвою вже існує.",
+                message=DUPLICATE_CATEGORY,
             )
         ],
     )
@@ -23,6 +26,13 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ["id", "name"]
+
+    def save(self, **kwargs):
+        try:
+            with transaction.atomic():
+                return super().save(**kwargs)
+        except IntegrityError:
+            raise serializers.ValidationError({"name": [DUPLICATE_CATEGORY]}) from None
 
 
 class ChallengeSerializer(serializers.ModelSerializer):
