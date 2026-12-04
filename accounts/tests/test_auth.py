@@ -40,7 +40,7 @@ def test_login_wrong_password(user, caplog):
 
     assert response.status_code == 401
     assert response.data == {"error": "Неправильний username або пароль.", "fields": {}}
-    assert "Невдала спроба входу, username=player1" in caplog.text
+    assert "Failed login attempt, username=player1" in caplog.text
     assert "WrongPass123" not in caplog.text
 
 
